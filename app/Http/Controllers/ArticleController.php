@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Article;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Storage;
 
 class ArticleController extends Controller
 {
@@ -20,15 +22,31 @@ class ArticleController extends Controller
 
     public function store(Request $request)
     {
+        // Validasi dari server (backend)
         $validated = $request->validate([
-            'title' => 'required|min:5',
-            'summary' => 'required',
-            'content' => 'required',
+            'title'          => 'required|min:5',
+            'summary'        => 'required|min:10',
+            'content'        => 'required|min:20',
             'published_date' => 'required|date',
-            'image_url' => 'nullable|url'
+            'image_type'     => 'nullable|in:url,file', // pilihan user
+            'image_url'      => 'nullable|url',         // jika pilih URL
+            'image_file'     => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048', // jika upload file
         ]);
 
+        // Proses gambar
+        $imagePath = null;
+        if ($request->image_type == 'url' && $request->filled('image_url')) {
+            $imagePath = $request->image_url;
+        } elseif ($request->image_type == 'file' && $request->hasFile('image_file')) {
+            $file = $request->file('image_file');
+            $filename = time() . '_' . Str::slug($request->title) . '.' . $file->getClientOriginalExtension();
+            $path = $file->storeAs('articles', $filename, 'public');
+            $imagePath = Storage::url($path); // menghasilkan URL seperti /storage/articles/...
+        }
+
+        $validated['image_url'] = $imagePath;
         Article::create($validated);
+
         return redirect()->route('articles.index')->with('success', 'Artikel berhasil ditambahkan.');
     }
 
@@ -44,23 +62,50 @@ class ArticleController extends Controller
         return view('articles.edit', compact('article'));
     }
 
-    public function update(Request $request,string $id)
+    public function update(Request $request, string $id)
     {
         $article = Article::findOrFail($id);
-        $request->validate([
-            'title' => 'required|min:5',
-            'summary' => 'required',
-            'content' => 'required',
+
+        $validated = $request->validate([
+            'title'          => 'required|min:5',
+            'summary'        => 'required|min:10',
+            'content'        => 'required|min:20',
             'published_date' => 'required|date',
-            'image_url' => 'nullable|url'
+            'image_type'     => 'nullable|in:url,file',
+            'image_url'      => 'nullable|url',
+            'image_file'     => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
         ]);
-        $article->update($request->all());
+
+        // Proses gambar baru
+        $imagePath = $article->image_url; // default pakai yang lama
+        if ($request->image_type == 'url' && $request->filled('image_url')) {
+            $imagePath = $request->image_url;
+        } elseif ($request->image_type == 'file' && $request->hasFile('image_file')) {
+            // Hapus file lama jika berasal dari upload (bukan URL)
+            if ($article->image_url && !filter_var($article->image_url, FILTER_VALIDATE_URL)) {
+                $oldPath = str_replace('/storage/', '', $article->image_url);
+                Storage::disk('public')->delete($oldPath);
+            }
+            $file = $request->file('image_file');
+            $filename = time() . '_' . Str::slug($request->title) . '.' . $file->getClientOriginalExtension();
+            $path = $file->storeAs('articles', $filename, 'public');
+            $imagePath = Storage::url($path);
+        }
+
+        $validated['image_url'] = $imagePath;
+        $article->update($validated);
+
         return redirect()->route('articles.index')->with('success', 'Artikel berhasil diperbarui.');
     }
 
     public function destroy(string $id)
     {
         $article = Article::findOrFail($id);
+        // Hapus file gambar jika berasal dari upload (bukan URL)
+        if ($article->image_url && !filter_var($article->image_url, FILTER_VALIDATE_URL)) {
+            $oldPath = str_replace('/storage/', '', $article->image_url);
+            Storage::disk('public')->delete($oldPath);
+        }
         $article->delete();
         return redirect()->route('articles.index')->with('success', 'Artikel dihapus.');
     }
