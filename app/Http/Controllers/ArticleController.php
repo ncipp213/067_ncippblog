@@ -6,9 +6,18 @@ use App\Models\Article;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 
-class ArticleController extends Controller
+class ArticleController extends Controller implements HasMiddleware
 {
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('auth', except: ['index', 'show']),
+        ];
+    }
+
     public function index()
     {
         $articles = Article::latest()->paginate(6);
@@ -28,9 +37,9 @@ class ArticleController extends Controller
             'summary'        => 'required|min:10',
             'content'        => 'required|min:20',
             'published_date' => 'required|date',
-            'image_type'     => 'nullable|in:url,file', // pilihan user
-            'image_url'      => 'nullable|url',         // jika pilih URL
-            'image_file'     => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048', // jika upload file
+            'image_type'     => 'nullable|in:url,file',
+            'image_url'      => 'nullable|url',
+            'image_file'     => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
         ]);
 
         // Proses gambar
@@ -41,7 +50,7 @@ class ArticleController extends Controller
             $file = $request->file('image_file');
             $filename = time() . '_' . Str::slug($request->title) . '.' . $file->getClientOriginalExtension();
             $path = $file->storeAs('articles', $filename, 'public');
-            $imagePath = Storage::url($path); // menghasilkan URL seperti /storage/articles/...
+            $imagePath = Storage::url($path);
         }
 
         $validated['image_url'] = $imagePath;

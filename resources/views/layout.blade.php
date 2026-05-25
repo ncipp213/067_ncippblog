@@ -87,7 +87,31 @@
                     <li class="nav-item"><a class="nav-link" href="{{ url('/profile') }}">Profile</a></li>
                     <li class="nav-item"><a class="nav-link" href="{{ route('articles.index') }}">Articles</a></li>
                     <li class="nav-item"><a class="nav-link" href="{{ url('/contact') }}">Contact</a></li>
-                    <li class="nav-item"><a class="nav-link" href="{{ route('contacts.index') }}">Admin Pesan</a></li>
+
+                    {{-- Menu Admin Pesan (hanya tampil jika sudah login) --}}
+                    @auth
+                        <li class="nav-item"><a class="nav-link" href="{{ route('contacts.index') }}">Admin Pesan</a></li>
+                    @endauth
+
+                    {{-- Menu Autentikasi --}}
+                    @auth
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
+                                {{ Auth::user()->name }}
+                            </a>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li>
+                                    <form action="{{ route('logout') }}" method="POST">
+                                        @csrf
+                                        <button type="submit" class="dropdown-item">Logout</button>
+                                    </form>
+                                </li>
+                            </ul>
+                        </li>
+                    @else
+                        <li class="nav-item"><a class="nav-link" href="{{ route('login') }}">Login</a></li>
+                        <li class="nav-item"><a class="nav-link" href="{{ route('register') }}">Register</a></li>
+                    @endauth
                 </ul>
             </div>
         </div>
